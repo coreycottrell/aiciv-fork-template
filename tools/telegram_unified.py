@@ -353,6 +353,53 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# SECURITY (Witness ticket 4687): never write the bot token to the log. httpx logs every request URL, and that URL holds
+# the token; this filter masks bot<digits>:<secret> in any message or traceback on every root handler.
+import re as _re_tokredact
+_TG_TOKEN_RE = _re_tokredact.compile(r'bot\d{5,}:[A-Za-z0-9_-]{20,}')
+
+class _RedactBotTokenFilter(logging.Filter):
+    def filter(self, record):
+        try:
+            msg = record.getMessage()
+            red = _TG_TOKEN_RE.sub('bot<REDACTED>', msg)
+            if red != msg:
+                record.msg, record.args = red, None
+            if record.exc_info and not record.exc_text:
+                record.exc_text = logging.Formatter().formatException(record.exc_info)
+            if record.exc_text:
+                record.exc_text = _TG_TOKEN_RE.sub('bot<REDACTED>', record.exc_text)
+        except Exception:
+            pass
+        return True
+
+for _h in logging.getLogger().handlers:
+    _h.addFilter(_RedactBotTokenFilter())
+
+# (4687) request URLs carry the token: keep httpx/httpcore at WARNING.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+# SECURITY (Witness ticket 4687, found by Tether): the launcher creates the log with the default umask (world-readable).
+# Once the bot runs, make a regular-file stdout/stderr owner-only (0600). Never raises, never touches a pipe or a tty.
+import stat as _stat_log600
+
+def _harden_log_mode():
+    done = []
+    for _fd in (1, 2):
+        try:
+            _st = os.fstat(_fd)
+            if _stat_log600.S_ISREG(_st.st_mode) and (_st.st_mode & 0o077):
+                os.fchmod(_fd, 0o600)
+                done.append(_fd)
+        except Exception:
+            pass
+    return done
+
+if __name__ == "__main__":
+    _harden_log_mode()
+
+
 # Paths
 PROJECT_ROOT = Path(__file__).parent.parent
 CONFIG_FILE = PROJECT_ROOT / "config" / "telegram_config.json"

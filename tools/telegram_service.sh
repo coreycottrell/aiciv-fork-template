@@ -1,4 +1,5 @@
 #!/bin/bash
+umask 077   # (4687) the bot log is created owner-only
 # ACG Telegram Bot Service Manager
 # Usage: ./telegram_service.sh [start|stop|restart|status|logs|health|recover]
 #

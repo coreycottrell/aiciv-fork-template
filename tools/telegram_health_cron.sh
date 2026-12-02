@@ -1,4 +1,5 @@
 #!/bin/bash
+umask 077   # (4687) the bot log is created owner-only
 # ACG Telegram Health Check - Run via cron
 # Add to crontab: */5 * * * * ${CIV_ROOT}/tools/telegram_health_cron.sh
 #

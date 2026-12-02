@@ -1,4 +1,5 @@
 #!/bin/bash
+umask 077   # (4687) the bot log is created owner-only
 # Start the ${CIV_NAME} Unified Telegram Bot
 # Usage: ./start_telegram_bot.sh [start|stop|status|restart|logs|health|recover]
 #
